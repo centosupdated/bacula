@@ -3,7 +3,7 @@
 
 Name:               bacula
 Version:            9.0.6
-Release:            4%{?dist}
+Release:            6%{?dist}
 Summary:            Cross platform network backup for Linux, Unix, Mac and Windows
 # See LICENSE for details
 License:            AGPLv3 with exceptions
@@ -48,6 +48,8 @@ Patch9:             %{name}-9.0.6-tray-monitor-task.patch
 # http://bugs.bacula.org/view.php?id=2084
 Patch10:            %{name}-7.0.4-autoconf.patch
 Patch11:            %{name}-9.0.6-qt5-support.patch
+
+Patch12:            %{name}-9.0.6-use-crypto-from-openssl.patch
 
 BuildRequires:      desktop-file-utils
 BuildRequires:      perl-generators
@@ -311,6 +313,7 @@ This development package contains static libraries and header files.
 %patch9 -p1
 %patch10 -p1
 %patch11 -p1
+%patch12 -p2
 
 cp %{SOURCE2} %{SOURCE3} %{SOURCE4} %{SOURCE5} .
 
@@ -430,10 +433,7 @@ chmod 755 %{buildroot}%{_libdir}/bacula/*
 chmod 755 %{buildroot}%{_libexecdir}/bacula/*
 chmod 644 %{buildroot}%{_libexecdir}/bacula/btraceback.*
 
-%post libs -p /sbin/ldconfig
-
-%postun libs -p /sbin/ldconfig
-exit 0
+%ldconfig_scriptlets libs
 
 %post libs-sql
 /usr/sbin/alternatives --install %{_libdir}/libbaccats.so libbaccats.so %{_libdir}/libbaccats-mysql.so 50
@@ -555,7 +555,7 @@ fi
 %{_libdir}/libbaccfg-%{version}.so
 %{_libdir}/libbacfind-%{version}.so
 %{_libdir}/libbacsd-%{version}.so
-%{_libdir}/libbaccats-%{version}.so
+%exclude %{_libdir}/libbaccats-%{version}.so
 
 %files libs-sql
 %{_libdir}/libbaccats-mysql-%{version}.so
@@ -705,6 +705,12 @@ fi
 %{_libdir}/libbacsql.so
 
 %changelog
+* Fri Jun 28 2019 Václav Doležal <vdolezal@redhat.com> - 9.0.6-6
+- Fix error in postun and rpm -V
+
+* Fri Jun 28 2019 Václav Doležal <vdolezal@redhat.com> - 9.0.6-5
+- use OpenSSL library instead of internal implementations of MD5 and HMAC (#1613068)
+
 * Thu Aug 16 2018 Václav Doležal <vdolezal@redhat.com> - 9.0.6-4
 - remove Nagios plugin (#1616438)
 
