@@ -1,9 +1,15 @@
 %global uid 133
 %global username bacula
 
+%if 0%{?rhel} && ! 0%{?epel}
+%bcond_with nagios
+%else
+%bcond_without nagios
+%endif
+
 Name:               bacula
 Version:            11.0.1
-Release:            4%{?dist}
+Release:            5%{?dist}
 Summary:            Cross platform network backup for Linux, Unix, Mac and Windows
 # See LICENSE for details
 License:            AGPLv3 with exceptions
@@ -43,6 +49,7 @@ Patch11:            %{name}-docker-plugin.patch
 Patch12:            %{name}-autoconf.patch
 Patch13:            %{name}-build-cdp-plugin.patch
 Patch14:            %{name}-nagios.patch
+Patch15:            %{name}-use-crypto-from-openssl.patch
 
 BuildRequires:      desktop-file-utils
 BuildRequires:      perl-generators
@@ -270,6 +277,7 @@ based on a client/server architecture.
 
 This development package contains static libraries and header files.
 
+%if %{with nagios}
 %package -n nagios-plugins-bacula
 Summary:            Nagios Plugin - check_bacula
 Requires:           bacula-libs%{?_isa} = %{version}-%{release}
@@ -277,6 +285,7 @@ Requires:           nagios-common%{?_isa}
 
 %description -n nagios-plugins-bacula
 Provides check_bacula support for Nagios.
+%endif
 
 %prep
 %autosetup -p1
@@ -341,20 +350,33 @@ export PATH="$PATH:%{_qt5_bindir}"
 sed -i 's|^hardcode_libdir_flag_spec=.*|hardcode_libdir_flag_spec=""|g' libtool
 sed -i 's|^runpath_var=LD_RUN_PATH|runpath_var=DIE_RPATH_DIE|g' libtool
 
+pushd src/qt-console/
+    %{?qmake_qt5}%{!?qmake_qt5:qmake-qt5} bat.pro
+    pushd tray-monitor
+        %{?qmake_qt5}%{!?qmake_qt5:qmake-qt5} tray-monitor.pro
+    popd
+popd
+
 %make_build
 %make_build -C src/tools/cdp-client
+%if %{with nagios}
 %make_build -C examples/nagios/check_bacula
+%endif
 
-pushd src/qt-console/tray-monitor
-    %{?qmake_qt5}%{!?qmake_qt5:qmake-qt5} tray-monitor.pro
-    %make_build
+pushd src/qt-console/
+    %{?qmake_qt5}%{!?qmake_qt5:qmake-qt5} bat.pro
+    pushd tray-monitor
+        %{?qmake_qt5}%{!?qmake_qt5:qmake-qt5} tray-monitor.pro
+    popd
 popd
 
 # Convert image to png for tray monitor icon
 %install
 %make_install
 %make_install -C src/tools/cdp-client
+%if %{with nagios}
 %make_install -C examples/nagios/check_bacula
+%endif
 
 # This will be managed through alternatives, as it requires the name to NOT
 # change between upgrades, so the versioned library name can not be used.
@@ -622,10 +644,20 @@ exit 0
 %{_libdir}/libbacsd.so
 %{_libdir}/libbacsql.so
 
+%if %{with nagios}
 %files -n nagios-plugins-bacula
 %{_libdir}/nagios/plugins/check_bacula
+%endif
 
 %changelog
+* Tue Feb 15 2022 Pavel Cahyna <pcahyna@redhat.com> - 11.0.1-5
+- Make nagios-plugin build conditional and disabled on RHEL to avoid
+  generating this subpackage that has missing dependencies
+- Fix flags for annobin in Qt tools (bat & tray-monitor) build
+- Add a forgotten RHEL 8 patch to use openssl crypto (random numbers, hmac,
+  hashing functions)
+  Resolves: rhbz#1935458
+
 * Mon Aug 09 2021 Mohan Boddu <mboddu@redhat.com> - 11.0.1-4
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
   Related: rhbz#1991688
